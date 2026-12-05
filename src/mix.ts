@@ -131,6 +131,17 @@ export function ratioLabel(choice: RatioChoice, customRatio: string): string {
   return `${formatAmount(parsed)}:1`;
 }
 
+/**
+ * Custom chip. Show the formatted ratio only while that choice is selected.
+ * A preset, or a custom choice with no usable value, keeps the word.
+ */
+export function customChipLabel(choice: RatioChoice, customRatio: string): string {
+  if (choice !== 'custom') {
+    return 'Custom';
+  }
+  return ratioLabel('custom', customRatio);
+}
+
 export function unitCopy(units: UnitSystem): UnitCopy {
   if (units === 'metric') {
     return {

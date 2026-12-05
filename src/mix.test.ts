@@ -5,6 +5,7 @@ import {
   FLUID_OUNCES_PER_GALLON,
   MILLILITERS_PER_LITER,
   PRESET_RATIOS,
+  customChipLabel,
   formatAmount,
   oilAmount,
   oilToAdd,
@@ -111,6 +112,23 @@ describe('invalid input', () => {
     assert.equal(oilToAdd('1', 'custom', '', 'us'), null);
     assert.equal(oilToAdd('1', 'custom', '0', 'metric'), null);
     assert.equal(oilToAdd('1', 'custom', '-2', 'us'), null);
+  });
+});
+
+describe('custom chip label', () => {
+  it('formats the selected custom ratio like a preset and hides it otherwise', () => {
+    assert.equal(customChipLabel('custom', '25'), '25:1');
+    assert.equal(customChipLabel('custom', '25.5'), '25.5:1');
+    assert.equal(customChipLabel('custom', '25.50'), '25.5:1');
+    assert.equal(customChipLabel('custom', '25.0'), '25:1');
+    assert.equal(customChipLabel('custom', '025.500'), '25.5:1');
+    assert.equal(customChipLabel('custom', '9999.99'), '9999.99:1');
+    assert.equal(customChipLabel('custom', ''), 'Custom');
+    assert.equal(customChipLabel('custom', '0'), 'Custom');
+    assert.equal(customChipLabel('custom', '.'), 'Custom');
+    assert.equal(customChipLabel('50', '25'), 'Custom');
+    assert.equal(customChipLabel('16', '25.5'), 'Custom');
+    assert.equal(customChipLabel('40', ''), 'Custom');
   });
 });
 

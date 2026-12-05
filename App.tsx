@@ -23,6 +23,7 @@ import { PumpMark } from './src/components/PumpMark';
 import { RatioModal } from './src/components/RatioModal';
 import { font } from './src/fonts';
 import {
+  customChipLabel,
   formatAmount,
   oilAmount,
   oilToAdd,
@@ -305,11 +306,13 @@ function Controls({ colors, prefs, ratioValue, onFuel, onStep, onRatio, onUnits 
           <View key={row.map((option) => option.value).join('-')} style={styles.ratioRow}>
             {row.map((option) => {
               const selected = option.value === ratioValue;
+              const label =
+                option.value === 'custom' ? customChipLabel(prefs.ratioChoice, prefs.customRatio) : option.label;
               return (
                 <Pressable
                   key={option.value}
                   accessibilityRole="radio"
-                  accessibilityLabel={option.label}
+                  accessibilityLabel={label}
                   accessibilityState={{ selected }}
                   testID={`ratio-${option.value}`}
                   onPress={() => onRatio(option.value)}
@@ -324,7 +327,10 @@ function Controls({ colors, prefs, ratioValue, onFuel, onStep, onRatio, onUnits 
                 >
                   <Text
                     numberOfLines={1}
-                    maxFontSizeMultiplier={1.2}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.5}
+                    ellipsizeMode="tail"
+                    maxFontSizeMultiplier={1.8}
                     style={[
                       styles.chipLabel,
                       {
@@ -333,7 +339,7 @@ function Controls({ colors, prefs, ratioValue, onFuel, onStep, onRatio, onUnits 
                       },
                     ]}
                   >
-                    {option.label}
+                    {label}
                   </Text>
                 </Pressable>
               );
@@ -575,5 +581,7 @@ const styles = StyleSheet.create({
   },
   chipLabel: {
     fontSize: 19,
+    textAlign: 'center',
+    width: '100%',
   },
 });
