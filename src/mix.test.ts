@@ -6,6 +6,7 @@ import {
   MILLILITERS_PER_LITER,
   PRESET_RATIOS,
   customChipLabel,
+  alternateOilLabel,
   formatAmount,
   oilAmount,
   oilToAdd,
@@ -115,6 +116,23 @@ describe('invalid input', () => {
   });
 });
 
+describe('alternate oil unit', () => {
+  it('converts 2.5 gallons at 50:1 to 6.4 fl oz and 189 ml', () => {
+    const oil = oilToAdd('2.5', '50', '', 'us');
+    assert.equal(oil, 6.4);
+    assert.equal(alternateOilLabel(oil, 'us'), '189 ml');
+  });
+
+  it('rounds milliliters to whole numbers and fluid ounces to the hundredth', () => {
+    assert.equal(alternateOilLabel(6.4, 'us'), '189 ml');
+    assert.equal(alternateOilLabel(0, 'us'), '0 ml');
+    assert.equal(alternateOilLabel(20, 'metric'), '0.68 fl oz');
+    assert.equal(alternateOilLabel(50, 'metric'), '1.69 fl oz');
+    assert.equal(alternateOilLabel(null, 'us'), null);
+    assert.equal(alternateOilLabel(-1, 'metric'), null);
+  });
+});
+
 describe('custom chip label', () => {
   it('formats the selected custom ratio like a preset and hides it otherwise', () => {
     assert.equal(customChipLabel('custom', '25'), '25:1');
@@ -168,7 +186,18 @@ describe('saved preferences', () => {
         customRatio: '12.5',
         unitSystem: 'metric',
         fuel: '2.50',
+        savedSizes: { us: [], metric: [] },
       },
     );
+  });
+
+  it('keeps saved can sizes per unit system and drops defaults, duplicates, and junk', () => {
+    assert.deepEqual(
+      normalizePreferences({
+        savedSizes: { us: [3, '3.0', 2.5, 0, -1, 4, 1.5, 8, 9], metric: [2, 1, 'nope'] },
+      }).savedSizes,
+      { us: [1.5, 3, 4], metric: [2] },
+    );
+    assert.deepEqual(normalizePreferences({}).savedSizes, { us: [], metric: [] });
   });
 });

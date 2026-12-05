@@ -10,6 +10,8 @@
 
 export const FLUID_OUNCES_PER_GALLON = 128;
 export const MILLILITERS_PER_LITER = 1000;
+/** One US fluid ounce is exactly 29.5735295625 milliliters. */
+export const MILLILITERS_PER_FLUID_OUNCE = 29.5735295625;
 
 export const PRESET_RATIOS = [16, 24, 32, 40, 50] as const;
 export type PresetRatio = (typeof PRESET_RATIOS)[number];
@@ -140,6 +142,21 @@ export function customChipLabel(choice: RatioChoice, customRatio: string): strin
     return 'Custom';
   }
   return ratioLabel('custom', customRatio);
+}
+
+/**
+ * The other oil unit, shown beside the primary result.
+ * US mode adds whole milliliters. Metric mode adds fluid ounces to the hundredth.
+ */
+export function alternateOilLabel(oil: number | null, units: UnitSystem): string | null {
+  if (oil == null || !Number.isFinite(oil) || oil < 0) {
+    return null;
+  }
+  if (units === 'us') {
+    return `${Math.round(oil * MILLILITERS_PER_FLUID_OUNCE)} ml`;
+  }
+  const ounces = Math.round((oil / MILLILITERS_PER_FLUID_OUNCE) * 100) / 100;
+  return `${formatAmount(ounces)} fl oz`;
 }
 
 export function unitCopy(units: UnitSystem): UnitCopy {

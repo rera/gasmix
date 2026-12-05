@@ -20,6 +20,11 @@ export type Palette = {
   modal: string;
   modalScrim: string;
   placeholder: string;
+  card: string;
+  segment: string;
+  segmentSelected: string;
+  onSegmentSelected: string;
+  muted: string;
 };
 
 export const lightPalette: Palette = {
@@ -37,6 +42,11 @@ export const lightPalette: Palette = {
   modal: cream,
   modalScrim: 'rgba(11,11,10,0.46)',
   placeholder: '#8C867C',
+  card: chipFill,
+  segment: cream,
+  segmentSelected: ink,
+  onSegmentSelected: cream,
+  muted: '#6B665C',
 };
 
 export const darkPalette: Palette = {
@@ -54,4 +64,9 @@ export const darkPalette: Palette = {
   modal: '#141210',
   modalScrim: 'rgba(0,0,0,0.72)',
   placeholder: '#6E6A62',
+  card: '#1C1B18',
+  segment: '#2A2926',
+  segmentSelected: ink,
+  onSegmentSelected: cream,
+  muted: '#9A948A',
 };
