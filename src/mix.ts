@@ -11,7 +11,7 @@
 export const FLUID_OUNCES_PER_GALLON = 128;
 export const MILLILITERS_PER_LITER = 1000;
 
-export const PRESET_RATIOS = [16, 32, 40, 50] as const;
+export const PRESET_RATIOS = [16, 24, 32, 40, 50] as const;
 export type PresetRatio = (typeof PRESET_RATIOS)[number];
 export type RatioChoice = `${PresetRatio}` | 'custom';
 export type UnitSystem = 'us' | 'metric';
@@ -23,7 +23,7 @@ export type UnitCopy = {
   oilSymbol: string;
 };
 
-const RATIO_CHOICES = new Set<string>(['16', '32', '40', '50', 'custom']);
+const RATIO_CHOICES = new Set<string>([...PRESET_RATIOS.map((ratio) => String(ratio)), 'custom']);
 
 export function isRatioChoice(value: unknown): value is RatioChoice {
   return typeof value === 'string' && RATIO_CHOICES.has(value);
@@ -105,6 +105,13 @@ export function oilToAdd(
   return oilAmount(fuel, ratio, units);
 }
 
+/** Step the fuel field by half a unit. Empty input starts from zero, and the result never goes below zero. */
+export function stepFuelAmount(current: string, direction: 1 | -1, step = 0.5): string {
+  const value = parseDecimal(current) ?? 0;
+  const next = Math.round((value + direction * step) * 100) / 100;
+  return formatAmount(Math.max(0, next));
+}
+
 export function formatAmount(amount: number): string {
   const rounded = Math.round(amount * 100) / 100;
   if (!Number.isFinite(rounded)) {
@@ -128,15 +135,15 @@ export function unitCopy(units: UnitSystem): UnitCopy {
   if (units === 'metric') {
     return {
       fuel: 'liters',
-      oil: 'milliliters',
+      oil: 'ml',
       fuelSingular: 'liter',
       oilSymbol: 'ml',
     };
   }
   return {
     fuel: 'gallons',
-    oil: 'ounces',
+    oil: 'fl oz',
     fuelSingular: 'gallon',
-    oilSymbol: 'oz',
+    oilSymbol: 'fl oz',
   };
 }

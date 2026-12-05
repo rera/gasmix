@@ -4,12 +4,14 @@ import { describe, it } from 'node:test';
 import {
   FLUID_OUNCES_PER_GALLON,
   MILLILITERS_PER_LITER,
+  PRESET_RATIOS,
   formatAmount,
   oilAmount,
   oilToAdd,
   parseDecimal,
   ratioLabel,
   sanitizeDecimal,
+  stepFuelAmount,
   type RatioChoice,
 } from './mix';
 import { defaultPreferences, normalizePreferences } from './preferences';
@@ -27,8 +29,13 @@ describe('unit conversions', () => {
 });
 
 describe('preset ratios', () => {
+  it('offers 16, 24, 32, 40, and 50 to 1', () => {
+    assert.deepEqual(PRESET_RATIOS, [16, 24, 32, 40, 50]);
+  });
+
   const oneUnit: { ratio: RatioChoice; ounces: number; milliliters: number }[] = [
     { ratio: '16', ounces: 8, milliliters: 62.5 },
+    { ratio: '24', ounces: 5.33, milliliters: 41.67 },
     { ratio: '32', ounces: 4, milliliters: 31.25 },
     { ratio: '40', ounces: 3.2, milliliters: 25 },
     { ratio: '50', ounces: 2.56, milliliters: 20 },
@@ -74,6 +81,14 @@ describe('custom ratios and larger mixes', () => {
     assert.equal(formatAmount(2.67), '2.67');
     assert.equal(formatAmount(4), '4');
     assert.equal(formatAmount(3.2), '3.2');
+  });
+
+  it('steps the fuel amount by half a unit and does not go below zero', () => {
+    assert.equal(stepFuelAmount('', 1), '0.5');
+    assert.equal(stepFuelAmount('2.5', 1), '3');
+    assert.equal(stepFuelAmount('1', -1), '0.5');
+    assert.equal(stepFuelAmount('0.2', -1), '0');
+    assert.equal(stepFuelAmount('0', -1), '0');
   });
 
   it('treats zero fuel as zero oil', () => {

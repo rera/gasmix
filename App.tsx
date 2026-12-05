@@ -1,8 +1,14 @@
+import { Inter_500Medium } from '@expo-google-fonts/inter/500Medium';
+import { Inter_700Bold } from '@expo-google-fonts/inter/700Bold';
+import { Inter_800ExtraBold } from '@expo-google-fonts/inter/800ExtraBold';
+import { Inter_900Black } from '@expo-google-fonts/inter/900Black';
+import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
+import * as SystemUI from 'expo-system-ui';
 import { useEffect, useState } from 'react';
 import {
-  Image,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -13,10 +19,9 @@ import {
 } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
-import dropIcon from './assets/drop.png';
-import tachometerIcon from './assets/tachometer.png';
+import { PumpMark } from './src/components/PumpMark';
 import { RatioModal } from './src/components/RatioModal';
-import { SegmentedControl } from './src/components/SegmentedControl';
+import { font } from './src/fonts';
 import {
   formatAmount,
   oilAmount,
@@ -24,6 +29,7 @@ import {
   ratioFor,
   ratioLabel,
   sanitizeDecimal,
+  stepFuelAmount,
   unitCopy,
   type RatioChoice,
   type UnitSystem,
@@ -32,42 +38,29 @@ import { defaultPreferences, type Preferences } from './src/preferences';
 import { loadPreferences, savePreferences } from './src/storage';
 import { darkPalette, lightPalette, type Palette } from './src/theme';
 
-const RATIO_OPTIONS: { value: RatioChoice; label: string; testID: string }[] = [
-  { value: '16', label: '16:1', testID: 'ratio-16' },
-  { value: '32', label: '32:1', testID: 'ratio-32' },
-  { value: '40', label: '40:1', testID: 'ratio-40' },
-  { value: '50', label: '50:1', testID: 'ratio-50' },
-  { value: 'custom', label: 'Custom', testID: 'ratio-custom' },
+const RATIO_OPTIONS: { value: RatioChoice; label: string }[] = [
+  { value: '16', label: '16:1' },
+  { value: '24', label: '24:1' },
+  { value: '32', label: '32:1' },
+  { value: '40', label: '40:1' },
+  { value: '50', label: '50:1' },
+  { value: 'custom', label: 'Custom' },
 ];
 
-const UNIT_OPTIONS: { value: UnitSystem; label: string; testID: string }[] = [
-  { value: 'us', label: 'US', testID: 'unit-us' },
-  { value: 'metric', label: 'Metric', testID: 'unit-metric' },
-];
+const WIDE_WIDTH = 768;
 
-type LayoutMode = 'phone' | 'compact' | 'tablet';
-
-function layoutMode(width: number, height: number): LayoutMode {
-  if (Math.min(width, height) >= 600) {
-    return 'tablet';
-  }
-  if (width > height) {
-    return 'compact';
-  }
-  return 'phone';
-}
-
-function perUnitHint(ratio: number | null, units: UnitSystem): string | null {
-  if (ratio == null) {
-    return null;
-  }
-  const oil = oilAmount(1, ratio, units);
-  if (oil == null) {
-    return null;
-  }
-  const copy = unitCopy(units);
-  return `${formatAmount(oil)} ${copy.oilSymbol} of oil per ${copy.fuelSingular}`;
-}
+type CalculatorProps = {
+  colors: Palette;
+  prefs: Preferences;
+  oilText: string;
+  caption: string;
+  ratioValue: RatioChoice;
+  wide: boolean;
+  onFuel: (value: string) => void;
+  onStep: (direction: 1 | -1) => void;
+  onRatio: (value: RatioChoice) => void;
+  onUnits: (value: UnitSystem) => void;
+};
 
 function useStoredPreferences(): {
   prefs: Preferences;
@@ -101,33 +94,51 @@ function useStoredPreferences(): {
   return { prefs, setPrefs, ready };
 }
 
-type CalculatorProps = {
-  colors: Palette;
-  prefs: Preferences;
-  oilText: string;
-  hint: string | null;
-  ratioText: string;
-  ratioValue: RatioChoice;
-  onFuel: (value: string) => void;
-  onRatio: (value: RatioChoice) => void;
-  onUnits: (value: UnitSystem) => void;
-};
+function mixCaption(choice: RatioChoice, customRatio: string, units: UnitSystem): string {
+  const ratio = ratioFor(choice, customRatio);
+  const perUnit = ratio == null ? null : oilAmount(1, ratio, units);
+  if (ratio == null || perUnit == null) {
+    return 'Set a ratio greater than zero';
+  }
+  const copy = unitCopy(units);
+  return `${ratioLabel(choice, customRatio)} mix · ${formatAmount(perUnit)} ${copy.oilSymbol} per ${copy.fuelSingular}`;
+}
 
 export default function App() {
   const scheme = useColorScheme();
   const colors = scheme === 'dark' ? darkPalette : lightPalette;
-  useWebFieldReset();
   const { width, height } = useWindowDimensions();
-  const mode = layoutMode(width, height);
+  const wide = width >= WIDE_WIDTH;
   const { prefs, setPrefs, ready } = useStoredPreferences();
   const [customOpen, setCustomOpen] = useState(false);
+  const [customSession, setCustomSession] = useState(0);
+  const [fontsLoaded, fontError] = useFonts({
+    Inter_500Medium,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+    Inter_900Black,
+  });
 
-  const ratio = ratioFor(prefs.ratioChoice, prefs.customRatio);
+  useEffect(() => {
+    void SystemUI.setBackgroundColorAsync(colors.background);
+  }, [colors.background]);
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') {
+      return;
+    }
+    const style = document.createElement('style');
+    style.textContent = 'input, textarea { outline: none !important; box-shadow: none !important; }';
+    document.head.appendChild(style);
+    return () => {
+      style.remove();
+    };
+  }, []);
+
   const oil = oilToAdd(prefs.fuel, prefs.ratioChoice, prefs.customRatio, prefs.unitSystem);
-  const copy = unitCopy(prefs.unitSystem);
   const oilText = oil == null ? '—' : formatAmount(oil);
-  const hint = perUnitHint(ratio, prefs.unitSystem);
-  const ratioText = ratioLabel(prefs.ratioChoice, prefs.customRatio);
+  const caption = mixCaption(prefs.ratioChoice, prefs.customRatio, prefs.unitSystem);
+  const showUi = ready && (fontsLoaded || fontError != null);
 
   function onFuel(value: string) {
     setPrefs({ ...prefs, fuel: sanitizeDecimal(value) });
@@ -139,6 +150,7 @@ export default function App() {
 
   function onRatio(choice: RatioChoice) {
     if (choice === 'custom') {
+      setCustomSession((session) => session + 1);
       setCustomOpen(true);
       return;
     }
@@ -149,25 +161,27 @@ export default function App() {
     colors,
     prefs,
     oilText,
-    hint,
-    ratioText,
+    caption,
     ratioValue: customOpen ? 'custom' : prefs.ratioChoice,
+    wide,
     onFuel,
+    onStep: (direction) => onFuel(stepFuelAmount(prefs.fuel, direction)),
     onRatio,
     onUnits,
   };
 
   return (
     <SafeAreaProvider>
-      <StatusBar style="light" />
+      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       <View style={[styles.root, { backgroundColor: colors.background }]}>
-        {ready ? (
+        {showUi ? (
           <SafeAreaView style={styles.root} edges={['top', 'right', 'bottom', 'left']}>
-            {mode === 'phone' ? <PhoneLayout {...calculator} /> : <SplitLayout {...calculator} mode={mode} />}
+            {wide ? <WideLayout {...calculator} short={height < 560} /> : <PhoneLayout {...calculator} />}
           </SafeAreaView>
         ) : null}
         <RatioModal
-          visible={customOpen}
+          key={customSession}
+          visible={customOpen && showUi}
           initialValue={prefs.customRatio}
           units={prefs.unitSystem}
           colors={colors}
@@ -182,515 +196,384 @@ export default function App() {
   );
 }
 
-function PhoneLayout({
-  colors,
-  prefs,
-  oilText,
-  hint,
-  ratioText,
-  ratioValue,
-  onFuel,
-  onRatio,
-  onUnits,
-}: CalculatorProps) {
-  const copy = unitCopy(prefs.unitSystem);
-  const { width } = useWindowDimensions();
-  const valueSize = width < 360 ? 52 : 68;
-
+function PhoneLayout(props: CalculatorProps) {
+  const { colors } = props;
   return (
-    <ScrollView
-      contentContainerStyle={styles.phoneScroll}
-      keyboardShouldPersistTaps="handled"
-      keyboardDismissMode="on-drag"
-    >
-      <AmountBand
-        colors={colors}
-        background={colors.oilCard}
-        title="Oil"
-        unit={copy.oil}
-        icon={dropIcon}
-        iconStyle={styles.dropIcon}
-        value={oilText}
-        valueColor={colors.oilValue}
-        valueSize={valueSize}
-        editable={false}
+    <View style={styles.phone}>
+      <Header colors={colors} />
+      <View style={styles.phoneResult}>
+        <Result {...props} numberSize={104} />
+      </View>
+      <Controls {...props} />
+    </View>
+  );
+}
+
+function WideLayout({ short, ...props }: CalculatorProps & { short: boolean }) {
+  const { colors } = props;
+  return (
+    <View style={styles.wide}>
+      <View style={styles.wideHeader}>
+        <Header colors={colors} />
+      </View>
+      <ScrollView contentContainerStyle={styles.wideScroll} keyboardShouldPersistTaps="handled">
+        <View style={styles.wideRow}>
+          <View style={styles.wideResult}>
+            <Result {...props} numberSize={short ? 88 : 136} />
+          </View>
+          <View style={styles.wideControls}>
+            <Controls {...props} />
+          </View>
+        </View>
+      </ScrollView>
+    </View>
+  );
+}
+
+function Header({ colors }: { colors: Palette }) {
+  return (
+    <View style={styles.header} accessibilityRole="header">
+      <PumpMark size={26} color={colors.accent} />
+      <Text style={[styles.wordmark, { color: colors.text, fontFamily: font.extra }]}>GASMIX</Text>
+    </View>
+  );
+}
+
+function Result({ colors, prefs, oilText, caption, numberSize }: CalculatorProps & { numberSize: number }) {
+  const copy = unitCopy(prefs.unitSystem);
+  return (
+    <View>
+      <Text style={[styles.kicker, { color: colors.accent, fontFamily: font.bold }]}>OIL TO ADD</Text>
+      <Text
         testID="oil-value"
         accessibilityLabel={
           oilText === '—' ? `Oil to add, none yet, ${copy.oil}` : `Oil to add, ${oilText} ${copy.oil}`
         }
-      />
-      <AmountBand
-        colors={colors}
-        background={colors.fuelCard}
-        title="Fuel"
-        unit={copy.fuel}
-        icon={tachometerIcon}
-        iconStyle={styles.tachIcon}
-        value={prefs.fuel}
-        valueColor={colors.fuelValue}
-        valueSize={valueSize}
-        editable
-        onChange={onFuel}
-        testID="fuel-input"
-        accessibilityLabel={`Fuel amount in ${copy.fuel}`}
-      />
-      <View style={styles.phoneControls}>
-        <SectionTitle
-          colors={colors}
-          title="Mixture ratio"
-          detail={prefs.ratioChoice === 'custom' ? ratioText : undefined}
-          onBrand
-        />
-        <SegmentedControl
-          label="Mixture ratio"
-          options={RATIO_OPTIONS}
-          value={ratioValue}
-          onChange={onRatio}
-          colors={colors}
-        />
-        <Text style={[styles.hint, { color: colors.onBackgroundMuted }]}>
-          {hint ?? 'Set a ratio greater than zero'}
-        </Text>
-        <SectionTitle colors={colors} title="Measurements" onBrand />
-        <SegmentedControl
-          label="Measurements"
-          options={UNIT_OPTIONS}
-          value={prefs.unitSystem}
-          onChange={onUnits}
-          colors={colors}
-        />
-      </View>
-      <View style={styles.spacer} />
-      <View style={styles.phoneWordmark}>
-        <Wordmark color={colors.onBackground} size={64} />
-      </View>
-    </ScrollView>
+        maxFontSizeMultiplier={1.25}
+        adjustsFontSizeToFit
+        numberOfLines={1}
+        style={[
+          styles.oilValue,
+          { color: colors.text, fontFamily: font.black, fontSize: numberSize, lineHeight: numberSize + 6 },
+        ]}
+      >
+        {oilText}
+      </Text>
+      <Text style={[styles.oilUnit, { color: colors.accent, fontFamily: font.extra }]}>{copy.oil}</Text>
+      <Text style={[styles.caption, { color: colors.text, fontFamily: font.medium }]}>{caption}</Text>
+    </View>
   );
 }
 
-function SplitLayout({
-  colors,
-  prefs,
-  oilText,
-  hint,
-  ratioText,
-  ratioValue,
-  onFuel,
-  onRatio,
-  onUnits,
-  mode,
-}: CalculatorProps & { mode: 'compact' | 'tablet' }) {
+function Controls({ colors, prefs, ratioValue, onFuel, onStep, onRatio, onUnits }: CalculatorProps) {
   const copy = unitCopy(prefs.unitSystem);
-  const { width } = useWindowDimensions();
-  const tablet = mode === 'tablet';
-  const pad = tablet ? 28 : 14;
-  const roomy = tablet && width >= 1080;
+  const rows = [RATIO_OPTIONS.slice(0, 3), RATIO_OPTIONS.slice(3)];
 
   return (
-    <View style={[styles.splitFrame, { paddingHorizontal: pad, paddingBottom: pad, maxWidth: tablet ? 1120 : undefined }]}>
-      {tablet ? (
-        <View style={styles.tabletHeader}>
-          <Wordmark color={colors.onBackground} size={42} />
-        </View>
-      ) : null}
-      <View style={[styles.split, { gap: tablet ? 20 : 12 }]}>
-        <View
-          style={[
-            styles.card,
-            styles.hero,
-            {
-              backgroundColor: colors.oilCard,
-              borderRadius: tablet ? 24 : 16,
-              flex: roomy ? 1.15 : 1,
-            },
-          ]}
-        >
-          <Image source={dropIcon} style={tablet ? styles.heroDrop : styles.dropIcon} accessibilityIgnoresInvertColors />
-          <Text style={[styles.eyebrow, { color: colors.subtitle }]}>Oil</Text>
-          <Text
-            testID="oil-value"
-            accessibilityLabel={
-              oilText === '—' ? `Oil to add, none yet, ${copy.oil}` : `Oil to add, ${oilText} ${copy.oil}`
-            }
-            maxFontSizeMultiplier={1.4}
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            style={[
-              styles.heroValue,
-              {
-                color: colors.oilValue,
-                fontSize: tablet ? 104 : 56,
-                lineHeight: tablet ? 112 : 64,
-              },
-            ]}
-          >
-            {oilText}
-          </Text>
-          <Text style={[styles.heroUnit, { color: colors.subtitle }]}>{copy.oil}</Text>
-          <Text style={[styles.heroRatio, { color: colors.title }]}>{ratioText}</Text>
-        </View>
-        <ScrollView
-          style={styles.formScroll}
-          contentContainerStyle={styles.formScrollContent}
-          keyboardShouldPersistTaps="handled"
-        >
-          <View
-            style={[
-              styles.card,
-              styles.form,
-              {
-                backgroundColor: colors.fuelCard,
-                borderRadius: tablet ? 24 : 16,
-                justifyContent: tablet && !roomy ? 'space-evenly' : 'center',
-              },
-            ]}
-          >
-            <SectionTitle colors={colors} title="Fuel" detail={copy.fuel} />
-            <View style={styles.fieldRow}>
-              <Image source={tachometerIcon} style={styles.tachIcon} accessibilityIgnoresInvertColors />
-              <View style={styles.field}>
-                <TextInput
-                  accessibilityLabel={`Fuel amount in ${copy.fuel}`}
-                  testID="fuel-input"
-                  value={prefs.fuel}
-                  onChangeText={onFuel}
-                  keyboardType="decimal-pad"
-                  inputMode="decimal"
-                  placeholder="0"
-                  placeholderTextColor={colors.placeholder}
-                  selectionColor={colors.button}
-                  underlineColorAndroid="transparent"
-                  maxFontSizeMultiplier={1.4}
-                  style={[styles.fieldInput, { color: colors.fuelValue, fontSize: tablet ? 48 : 36 }]}
-                />
-                <View style={[styles.underline, { backgroundColor: colors.line }]} />
-              </View>
-            </View>
-            <View style={[styles.separator, { backgroundColor: colors.line }]} />
-            <SectionTitle colors={colors} title="Mixture ratio" />
-            <SegmentedControl
-              label="Mixture ratio"
-              options={RATIO_OPTIONS}
-              value={ratioValue}
-              onChange={onRatio}
-              colors={colors}
-              tall={roomy}
-            />
-            <Text style={[styles.hint, styles.hintOnCard, { color: colors.subtitle }]}>
-              {hint ?? 'Set a ratio greater than zero'}
-            </Text>
-            <View style={[styles.separator, { backgroundColor: colors.line }]} />
-            <SectionTitle colors={colors} title="Measurements" />
-            <SegmentedControl
-              label="Measurements"
-              options={UNIT_OPTIONS}
-              value={prefs.unitSystem}
-              onChange={onUnits}
-              colors={colors}
-              tall={roomy}
-            />
-            {tablet ? null : (
-              <View style={styles.compactWordmark}>
-                <Wordmark color={colors.title} size={32} />
-              </View>
-            )}
-          </View>
-        </ScrollView>
+    <View style={styles.controls}>
+      <View style={styles.fuelHead}>
+        <Text style={[styles.fuelLabel, { color: colors.text, fontFamily: font.bold }]}>FUEL</Text>
+        <UnitToggle colors={colors} value={prefs.unitSystem} onChange={onUnits} />
       </View>
-    </View>
-  );
-}
-
-function AmountBand({
-  colors,
-  background,
-  title,
-  unit,
-  icon,
-  iconStyle,
-  value,
-  valueColor,
-  valueSize,
-  editable,
-  onChange,
-  testID,
-  accessibilityLabel,
-}: {
-  colors: Palette;
-  background: string;
-  title: string;
-  unit: string;
-  icon: number;
-  iconStyle: { width: number; height: number };
-  value: string;
-  valueColor: string;
-  valueSize: number;
-  editable: boolean;
-  onChange?: (value: string) => void;
-  testID: string;
-  accessibilityLabel: string;
-}) {
-  return (
-    <View style={[styles.band, { backgroundColor: background }]}>
-      <View style={styles.bandHeader}>
-        <Text style={[styles.bandTitle, { color: colors.title }]}>{title}</Text>
-        <Text style={[styles.bandUnit, { color: colors.subtitle }]}>{unit}</Text>
-      </View>
-      <View style={styles.bandBody}>
-        <Image source={icon} style={iconStyle} accessibilityIgnoresInvertColors />
-        {editable ? (
-          <View style={styles.field}>
-            <TextInput
-              accessibilityLabel={accessibilityLabel}
-              testID={testID}
-              value={value}
-              onChangeText={onChange}
-              keyboardType="decimal-pad"
-              inputMode="decimal"
-              placeholder="0"
-              placeholderTextColor={colors.placeholder}
-              selectionColor={colors.button}
-              underlineColorAndroid="transparent"
-              maxFontSizeMultiplier={1.3}
-              style={[styles.bandInput, { color: valueColor, fontSize: valueSize }]}
-            />
-            <View style={[styles.underline, { backgroundColor: colors.line }]} />
-          </View>
-        ) : (
-          <Text
-            testID={testID}
-            accessibilityLabel={accessibilityLabel}
+      <View style={styles.stepperRow}>
+        <StepButton colors={colors} label="Decrease fuel" testID="fuel-decrement" onPress={() => onStep(-1)}>
+          −
+        </StepButton>
+        <View style={styles.fuelReadout}>
+          <TextInput
+            accessibilityLabel={`Fuel amount in ${copy.fuel}`}
+            testID="fuel-input"
+            value={prefs.fuel}
+            onChangeText={onFuel}
+            keyboardType="decimal-pad"
+            inputMode="decimal"
+            placeholder="0"
+            placeholderTextColor={colors.placeholder}
+            selectionColor={colors.accent}
+            underlineColorAndroid="transparent"
             maxFontSizeMultiplier={1.3}
-            adjustsFontSizeToFit
-            numberOfLines={1}
-            style={[styles.bandValue, { color: valueColor, fontSize: valueSize }]}
-          >
-            {value}
-          </Text>
-        )}
+            style={[styles.fuelInput, { color: colors.text, fontFamily: font.black }]}
+          />
+          <Text style={[styles.fuelUnit, { color: colors.text, fontFamily: font.bold }]}>{copy.fuel}</Text>
+        </View>
+        <StepButton colors={colors} label="Increase fuel" testID="fuel-increment" onPress={() => onStep(1)}>
+          +
+        </StepButton>
+      </View>
+      <View style={styles.ratioGrid} accessibilityRole="radiogroup" accessibilityLabel="Mixture ratio">
+        {rows.map((row) => (
+          <View key={row.map((option) => option.value).join('-')} style={styles.ratioRow}>
+            {row.map((option) => {
+              const selected = option.value === ratioValue;
+              return (
+                <Pressable
+                  key={option.value}
+                  accessibilityRole="radio"
+                  accessibilityLabel={option.label}
+                  accessibilityState={{ selected }}
+                  testID={`ratio-${option.value}`}
+                  onPress={() => onRatio(option.value)}
+                  style={({ pressed }) => [
+                    styles.chip,
+                    {
+                      backgroundColor: selected ? colors.accent : colors.chip,
+                      borderColor: selected ? colors.accent : colors.chipBorder,
+                      opacity: pressed ? 0.82 : 1,
+                    },
+                  ]}
+                >
+                  <Text
+                    numberOfLines={1}
+                    maxFontSizeMultiplier={1.2}
+                    style={[
+                      styles.chipLabel,
+                      {
+                        color: selected ? colors.onAccent : colors.chipText,
+                        fontFamily: font.bold,
+                      },
+                    ]}
+                  >
+                    {option.label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        ))}
       </View>
     </View>
   );
 }
 
-function SectionTitle({
+function StepButton({
   colors,
-  title,
-  detail,
-  onBrand = false,
+  label,
+  testID,
+  onPress,
+  children,
 }: {
   colors: Palette;
-  title: string;
-  detail?: string;
-  onBrand?: boolean;
+  label: string;
+  testID: string;
+  onPress: () => void;
+  children: string;
 }) {
   return (
-    <View style={styles.sectionTitle}>
-      <Text style={[styles.sectionLabel, { color: onBrand ? colors.onBackground : colors.title }]}>{title}</Text>
-      {detail ? (
-        <Text style={[styles.sectionDetail, { color: onBrand ? colors.onBackgroundMuted : colors.subtitle }]}>
-          {detail}
-        </Text>
-      ) : null}
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      testID={testID}
+      onPress={onPress}
+      style={({ pressed }) => [styles.stepper, { backgroundColor: colors.stepper, opacity: pressed ? 0.82 : 1 }]}
+    >
+      <Text style={[styles.stepperGlyph, { color: colors.onStepper, fontFamily: font.bold }]}>{children}</Text>
+    </Pressable>
+  );
+}
+
+function UnitToggle({
+  colors,
+  value,
+  onChange,
+}: {
+  colors: Palette;
+  value: UnitSystem;
+  onChange: (value: UnitSystem) => void;
+}) {
+  const options: { value: UnitSystem; label: string }[] = [
+    { value: 'us', label: 'US' },
+    { value: 'metric', label: 'METRIC' },
+  ];
+  return (
+    <View
+      accessibilityRole="radiogroup"
+      accessibilityLabel="Measurements"
+      style={[styles.units, { borderColor: colors.chipBorder }]}
+    >
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="radio"
+            accessibilityLabel={option.label}
+            accessibilityState={{ selected }}
+            testID={option.value === 'us' ? 'unit-us' : 'unit-metric'}
+            onPress={() => onChange(option.value)}
+            style={[
+              styles.unit,
+              {
+                backgroundColor: selected ? colors.unitSelected : 'transparent',
+              },
+            ]}
+          >
+            <Text
+              style={[
+                styles.unitLabel,
+                {
+                  color: selected ? colors.onUnitSelected : colors.text,
+                  fontFamily: font.bold,
+                },
+              ]}
+            >
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
-}
-
-function Wordmark({ color, size }: { color: string; size: number }) {
-  return (
-    <Text accessibilityRole="header" style={{ fontSize: size, letterSpacing: -1 }}>
-      <Text style={{ color, fontWeight: '300' }}>Gas</Text>
-      <Text style={{ color, fontWeight: '600' }}>Mix</Text>
-    </Text>
-  );
-}
-
-function useWebFieldReset() {
-  useEffect(() => {
-    if (Platform.OS !== 'web' || typeof document === 'undefined') {
-      return;
-    }
-    const style = document.createElement('style');
-    style.textContent = 'input, textarea { outline: none !important; box-shadow: none !important; }';
-    document.head.appendChild(style);
-    return () => {
-      style.remove();
-    };
-  }, []);
 }
 
 const styles = StyleSheet.create({
   root: {
     flex: 1,
   },
-  phoneScroll: {
-    flexGrow: 1,
-  },
-  band: {
-    paddingHorizontal: 24,
-    paddingTop: 14,
-    paddingBottom: 18,
-  },
-  bandHeader: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  bandTitle: {
+  phone: {
     flex: 1,
-    fontSize: 24,
-    fontWeight: '300',
-  },
-  bandUnit: {
-    fontSize: 18,
-    fontWeight: '300',
-  },
-  bandBody: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: 8,
-    gap: 16,
-  },
-  bandValue: {
-    flex: 1,
-    fontWeight: '300',
-  },
-  bandInput: {
-    fontWeight: '300',
-    paddingVertical: 0,
-    borderWidth: 0,
-    backgroundColor: 'transparent',
-  },
-  dropIcon: {
-    width: 34,
-    height: 48,
-  },
-  tachIcon: {
-    width: 54,
-    height: 42,
-  },
-  heroDrop: {
-    width: 58,
-    height: 84,
-    marginBottom: 12,
-  },
-  phoneControls: {
     paddingHorizontal: 24,
-    paddingTop: 16,
-    paddingBottom: 8,
-    gap: 8,
-  },
-  hint: {
-    fontSize: 15,
-    marginTop: 8,
-    marginBottom: 8,
-  },
-  hintOnCard: {
-    marginBottom: 4,
-  },
-  spacer: {
-    flexGrow: 1,
-    minHeight: 28,
-  },
-  phoneWordmark: {
-    alignItems: 'flex-end',
-    paddingRight: 24,
     paddingBottom: 12,
   },
-  splitFrame: {
+  phoneResult: {
     flex: 1,
-    width: '100%',
-    alignSelf: 'center',
-    paddingTop: 8,
+    justifyContent: 'flex-end',
+    paddingBottom: 56,
   },
-  tabletHeader: {
-    paddingBottom: 12,
-    paddingLeft: 4,
-  },
-  split: {
+  wide: {
     flex: 1,
-    flexDirection: 'row',
   },
-  card: {
-    overflow: 'hidden',
+  wideHeader: {
+    paddingHorizontal: 40,
   },
-  hero: {
-    flex: 1.15,
-    alignItems: 'center',
+  wideScroll: {
+    flexGrow: 1,
     justifyContent: 'center',
-    paddingHorizontal: 28,
-    paddingVertical: 32,
+    paddingHorizontal: 40,
+    paddingBottom: 28,
   },
-  eyebrow: {
+  wideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 36,
+  },
+  wideResult: {
+    flex: 1.15,
+  },
+  wideControls: {
+    flex: 1,
+    maxWidth: 480,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingHorizontal: 4,
+    paddingTop: 8,
+    paddingBottom: 8,
+  },
+  wordmark: {
     fontSize: 18,
-    fontWeight: '500',
-    letterSpacing: 0.4,
+    letterSpacing: 2.4,
   },
-  heroValue: {
-    fontWeight: '300',
+  kicker: {
+    fontSize: 18,
+    letterSpacing: 1.4,
+  },
+  oilValue: {
+    letterSpacing: -3,
     marginTop: 4,
-    textAlign: 'center',
   },
-  heroUnit: {
-    fontSize: 20,
-    fontWeight: '400',
+  oilUnit: {
+    fontSize: 26,
+    letterSpacing: 0.2,
     marginTop: 2,
   },
-  heroRatio: {
-    fontSize: 22,
-    fontWeight: '600',
-    marginTop: 18,
+  caption: {
+    fontSize: 16,
+    lineHeight: 22,
+    marginTop: 12,
   },
-  formScroll: {
-    flex: 1,
-  },
-  formScrollContent: {
-    flexGrow: 1,
-  },
-  form: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    paddingHorizontal: 22,
-    paddingVertical: 22,
-    gap: 8,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
+  controls: {
     gap: 14,
   },
-  field: {
-    flex: 1,
+  fuelHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
   },
-  fieldInput: {
-    fontWeight: '300',
+  fuelLabel: {
+    fontSize: 13,
+    letterSpacing: 1.8,
+  },
+  units: {
+    flexDirection: 'row',
+    borderWidth: 1.5,
+    borderRadius: 6,
+    overflow: 'hidden',
+  },
+  unit: {
+    minWidth: 72,
+    minHeight: 40,
+    paddingHorizontal: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  unitLabel: {
+    fontSize: 13,
+    letterSpacing: 0.8,
+  },
+  stepperRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  stepper: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperGlyph: {
+    fontSize: 34,
+    lineHeight: 38,
+  },
+  fuelReadout: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  fuelInput: {
+    fontSize: 42,
+    lineHeight: 48,
+    textAlign: 'center',
+    width: '100%',
     paddingVertical: 0,
     borderWidth: 0,
     backgroundColor: 'transparent',
   },
-  underline: {
-    height: StyleSheet.hairlineWidth,
-    marginTop: 4,
+  fuelUnit: {
+    fontSize: 12,
+    letterSpacing: 1.6,
+    textTransform: 'uppercase',
+    marginTop: 2,
   },
-  separator: {
-    height: StyleSheet.hairlineWidth,
-    marginVertical: 12,
+  ratioGrid: {
+    gap: 10,
   },
-  sectionTitle: {
+  ratioRow: {
     flexDirection: 'row',
-    alignItems: 'baseline',
-    marginBottom: 8,
+    gap: 10,
   },
-  sectionLabel: {
+  chip: {
     flex: 1,
-    fontSize: 18,
-    fontWeight: '500',
+    minHeight: 68,
+    borderRadius: 14,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 6,
   },
-  sectionDetail: {
-    fontSize: 16,
-    fontWeight: '400',
-  },
-  compactWordmark: {
-    alignItems: 'flex-end',
-    marginTop: 16,
+  chipLabel: {
+    fontSize: 19,
   },
 });

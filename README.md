@@ -11,7 +11,7 @@ A ratio of N:1 means N parts of fuel for one part of oil. The fuel field is the 
 - US: oil in fluid ounces = gallons × 128 ÷ ratio. One US gallon is 128 fl oz.
 - Metric: oil in milliliters = liters × 1000 ÷ ratio. One liter is 1000 ml.
 
-The result is rounded to the nearest hundredth. Presets are 16:1, 32:1, 40:1, and 50:1. Custom is any ratio greater than zero.
+The result is rounded to the nearest hundredth. Presets are 16:1, 24:1, 32:1, 40:1, and 50:1. Custom is any ratio greater than zero. The plus and minus buttons change the fuel amount by 0.5.
 
 ## Run
 
@@ -34,6 +34,7 @@ npx expo start
 ```sh
 npm test
 npm run typecheck
+npm run lint
 npx expo-doctor
 ```
 

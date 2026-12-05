@@ -4,14 +4,15 @@
     "slug": "gasmix",
     "version": "4.0.0",
     "orientation": "default",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/brand/app-icon-1024.png",
     "userInterfaceStyle": "automatic",
-    "backgroundColor": "#F66463",
+    "backgroundColor": "#F3EFE6",
     "scheme": "gasmix",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ReraInc.GasMix",
       "buildNumber": "1",
+      "icon": "./assets/brand/app-icon-1024.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
@@ -21,30 +22,29 @@
       "versionCode": 1,
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
-        "backgroundColor": "#F66463",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#E21C2A",
+        "foregroundImage": "./assets/brand/app-icon-1024.png"
       }
     },
     "web": {
       "favicon": "./assets/favicon.png",
       "name": "GasMix",
-      "backgroundColor": "#F66463",
-      "themeColor": "#F66463",
+      "backgroundColor": "#F3EFE6",
+      "themeColor": "#E21C2A",
       "display": "standalone",
       "orientation": "any"
     },
     "plugins": [
+      "expo-font",
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F66463",
+          "backgroundColor": "#F3EFE6",
           "image": "./assets/splash-icon.png",
-          "imageWidth": 240,
+          "imageWidth": 180,
           "dark": {
             "image": "./assets/splash-icon.png",
-            "backgroundColor": "#1A1214"
+            "backgroundColor": "#0B0B0A"
           }
         }
       ]
