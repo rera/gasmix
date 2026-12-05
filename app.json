@@ -11,7 +11,6 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.ReraInc.GasMix",
-      "buildNumber": "1",
       "icon": "./assets/brand/app-icon-1024.png",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -48,6 +47,18 @@
           }
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "bae6a3c4-3b88-49f6-b968-ba777ac6af71"
+      }
+    },
+    "owner": "rerallc",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/bae6a3c4-3b88-49f6-b968-ba777ac6af71"
+    }
   }
 }
